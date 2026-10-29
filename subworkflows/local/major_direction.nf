@@ -67,14 +67,19 @@ workflow major_direction{
     //example: rerun_branch: [GCST1,chr1, path of 1.merged,path of homo_sapiens-chr1.vcf.gz,return]
     generate_strand_counts(rerun_branch)
     //example: generate_strand_counts.out.all_sc: [GCST, rerun,path of full_sc]
-    all_to_sum=generate_strand_counts.out.all_sc.collect().map{tuple(it[0],it[1])}.unique()
+    all_to_sum=generate_strand_counts.out.all_sc
+        .groupTuple(by: [0, 1])
+        .map { study, status, counts -> tuple(study, status) }
     //all_to_sum: [GCST, rerun]
     summarise_strand_counts(all_to_sum)
     // example: [GCST,path Full.tsv,drop,contiune],[GCST,path Full.tsv,forward,contiune]
 
     //branch contiune
     // [GCST, ten_percent, forward,contiune] (contiune_branch)
-    all_files=summarise_strand_counts.out.all_sum.mix(branch.contiune)
+    // Require one summary for every study that entered the full strand-count branch.
+    checked_summaries=branch.rerun.map { tuple(it[0]) }
+        .join(summarise_strand_counts.out.all_sum, failOnMismatch: true, failOnDuplicate: true)
+    all_files=checked_summaries.mix(branch.contiune)
     //hm_input: [GCST,path ten_percent.tsv,forward,countiune],[GCST,path Full.tsv,reverse,countiune]
     rearrnaged_count_ch=count_ch.map{tuple(it[1],it[0],it[2],it[3],it[4])}
     // example: [chr1, GCST1, path of 1.merged,path of homo_sapiens-chr1.vcf.gz] (count_ch) 
