@@ -1,4 +1,5 @@
 workflow chr_check {
+    main:
     
     // check what is available in reference folder
     vcf_files=Channel.fromPath("${params.ref}/*.vcf.gz").map{extract_name(it)}

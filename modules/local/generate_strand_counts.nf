@@ -17,7 +17,7 @@ process generate_strand_counts {
     when:
     status=="rerun"
 
-    shell:
+    script:
     """
     header_args=\$(utils.py -f $merged -strand_count_args);
 

@@ -15,7 +15,7 @@ process map_to_build {
     output:
     tuple val(GCST), path ('*.merged'), path('unmapped'), path(yaml), emit:mapped
 
-    shell:
+    script:
     """
     coordinate_system=\$(grep coordinate_system $yaml | awk -F ":" '{print \$2}' | tr -d "[:blank:]" )
     if test -z "\$coordinate_system"; then coordinate="1-based"; else coordinate=\$coordinate_system; fi

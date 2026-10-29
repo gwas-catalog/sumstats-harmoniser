@@ -14,7 +14,7 @@ process ten_percent_counts {
     output:
     tuple val(GCST), path("ten_percent_${chrom}.sc"), emit: ten_sc
 
-    shell:
+    script:
     """
     select=\$[\$(wc -l < $merged)]
 

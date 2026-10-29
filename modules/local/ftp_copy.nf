@@ -9,12 +9,12 @@ process ftp_copy{
     tuple val(GCST), path(raw_yaml), path(tsv), path(htsv), path(tbi), path(running_log), path(yaml), val(status)
     //[GCST1, yaml,tsv,h.tsv.gz,h.tsv.gz.tbi, running.log,h.tsv.gz-meta.yaml, SUCCESS_HARMONIZATION]
     output:
-    tuple val(GCST), val(status), env(copy), emit: done
+    tuple val(GCST), val(status), env('copy'), emit: done
 
     when:
     status=="SUCCESS_HARMONIZATION"
 
-    shell:
+    script:
     """
     if [[ $GCST =~ ^GCST[0-9]+ ]]; then
          folder=\$(accession_id.sh -n $GCST)

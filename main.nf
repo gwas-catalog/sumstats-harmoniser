@@ -29,11 +29,13 @@ include { GWASCATALOGHARM } from './workflows/gwascatalogharm'
 //
 workflow NFCORE_GWASCATALOGHARM {
 
+    if ((params.harm && params.gwascatalog) ||
+        (params.harm && params.reference) ||
+        (params.gwascatalog && params.reference)) {
+        error 'Choose only one mode: --harm, --gwascatalog, or --reference.'
+    }
+
     // Check mandatory parameters
-    
-    params.reference = null
-    params.gwascatalog = null
-    params.harm = null
 
     if (!params.chrom) {
     println "ERROR: You didn't set chromsomes to be harmnnised"

@@ -12,12 +12,12 @@ process summarise_strand_counts {
     tuple val(GCST), val(status)
     
     output:
-    tuple val(GCST), path("total_strand_count.tsv"), env(palin_mode), val("contiune"), emit: all_sum
+    tuple val(GCST), path("total_strand_count.tsv"), env('palin_mode'), val("contiune"), emit: all_sum
 
     when:
     status=="rerun"
 
-    shell:
+    script:
     """ 
     sum_strand_counts_nf.py \
     -i ${launchDir}/$GCST/3_all_sc \

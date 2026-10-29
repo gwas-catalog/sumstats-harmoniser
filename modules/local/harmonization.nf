@@ -18,7 +18,7 @@ process harmonization {
     when:
     status=="contiune"
 
-    shell:
+    script:
     """
 
     coordinate_system=\$(grep coordinate_system $yaml | awk -F ":" '{print \$2}' | tr -d "[:blank:]" )
