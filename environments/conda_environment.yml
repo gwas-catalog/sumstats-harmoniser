@@ -1,8 +1,8 @@
 name: gwas_harm
 channels:
-  - bioconda
   - conda-forge
-  - defaults
+  - bioconda
+  - nodefaults
 dependencies:
   - python==3.13
   - pip>=24
@@ -18,7 +18,7 @@ dependencies:
       - duckdb==1.5.3
       - gitdb==4.0.12
       - GitPython==3.1.50
-      - gwas-sumstats-tools>=1.0.24
+      - gwas-sumstats-tools==2.0.2
       - idna==3.17
       - markdown-it-py==4.2.0
       - mdurl==0.1.2
