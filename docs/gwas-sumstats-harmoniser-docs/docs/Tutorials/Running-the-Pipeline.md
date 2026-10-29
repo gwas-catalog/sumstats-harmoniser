@@ -15,7 +15,7 @@ Running the pipeline requires more than **30 GB** of memory, so we recommend usi
 
 # Define the reference path
 ref_path="full path to store reference"
-version='v1.1.10'
+version='v1.2.0'
 
 # Harmonising single sumstat using Singularity
 nextflow run  EBISPOT/gwas-sumstats-harmoniser \
@@ -47,7 +47,7 @@ params {
     to_build='38'
     chrom=['1','2','3','4','5','6','7','8','9','10','11','12','13','14','15','16','17','18','19','20','21','22','X','Y','MT']
     threshold='0.99'
-    version='v1.1.10'
+    version='v1.2.0'
     }
 ```
 

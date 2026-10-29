@@ -33,7 +33,7 @@ params {
     chrom     = ['1','2','3','4','5','6','7','8','9','10','11','12',
                  '13','14','15','16','17','18','19','20','21','22','X','Y','MT']
     threshold = '0.99'
-    version   = 'v1.1.10'
+    version   = 'v1.2.0'
 }
 ```
 
@@ -42,7 +42,7 @@ params {
 | `to_build`  | Target genome build — `38` (GRCh38) or `37` (GRCh37).                        | `38`      |
 | `chrom`     | Chromosomes to process. Remove entries to restrict to specific chromosomes.   | All       |
 | `threshold` | Minimum proportion of variants that must map successfully to pass QC.         | `0.99`    |
-| `version`   | Version of the pipeline reference data.                                       | `v1.1.10` |
+| `version`   | Pipeline version recorded in the running log.                                       | `v1.2.0` |
 
 :::info
 Any parameter can be overridden at runtime on the command line:
