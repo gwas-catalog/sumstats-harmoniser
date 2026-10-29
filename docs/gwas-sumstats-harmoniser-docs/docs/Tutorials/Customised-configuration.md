@@ -19,7 +19,7 @@ singularity {
 }
 ```
 
-Thanks to Olivier Bakker for identifying this issue and providing the solution. See [issue #124](https://github.com/EBISPOT/gwas-sumstats-harmoniser/issues/124) for more context.
+Thanks to Olivier Bakker for identifying this issue and providing the solution. See [issue #124](https://github.com/gwas-catalog/sumstats-harmoniser/issues/124) for more context.
 
 ---
 
@@ -55,7 +55,7 @@ nextflow run EBISPOT/gwas-sumstats-harmoniser --to_build 37 --threshold 0.95
 
 ## 3. Memory and Time (`basic.config`)
 
-Memory and time limits for each pipeline step are defined in [`config/basic.config`](https://github.com/EBISPOT/gwas-sumstats-harmoniser/blob/master/config/basic.config).
+Memory and time limits for each pipeline step are defined in [`config/basic.config`](https://github.com/gwas-catalog/sumstats-harmoniser/blob/main/config/basic.config).
 
 | Mode | Memory needed |
 |------|--------------|

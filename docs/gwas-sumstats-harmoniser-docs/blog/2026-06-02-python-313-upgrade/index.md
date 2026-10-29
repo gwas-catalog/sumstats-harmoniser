@@ -45,4 +45,4 @@ conda activate gwas_harm
 ## Notes
 
 - `datrie 0.8.3` has no pre-built wheel for Python 3.13 and is compiled from source at install time. This is handled automatically by `build-essential` in the Docker image and adds a small amount of build time.
-- Python 3.13 removes several long-deprecated standard-library modules. If you encounter import errors in third-party dependencies, please open an issue on [GitHub](https://github.com/EBISPOT/gwas-sumstats-harmoniser/issues).
+- Python 3.13 removes several long-deprecated standard-library modules. If you encounter import errors in third-party dependencies, please open an issue on [GitHub](https://github.com/gwas-catalog/sumstats-harmoniser/issues).
