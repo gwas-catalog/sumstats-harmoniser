@@ -1,126 +1,61 @@
 ---
 sidebar_position: 1
 ---
-# Getting Started
+# Getting started
 
-## Install necessary dependencies
+## Install the requirements
 
-:::warning
-To successfully run the `gwas-sumstats-harmoniser`, it is crucial to have the following dependencies installed:
+Use Linux or macOS, Conda, and **Nextflow 26.04.2**, the version tested with this pipeline. Follow the [Nextflow installation instructions](https://docs.seqera.io/nextflow/install) for its Java requirements. The Conda profile installs Python, tabix and the Python dependencies.
 
-* Linux or macOS
-* HTSlib for tabix
-* Nextflow
-* Docker, Singularity, or Anaconda
-:::
+Check the installed tools:
 
-1. Install [HTSlib](https://www.htslib.org/download/)
 ```bash
-wget https://github.com/samtools/htslib/releases/download/1.21/htslib-1.21.tar.bz2
-cd htslib-1.21
-./configure --prefix=/where/to/install
-make
-make install
-export PATH=/where/to/install/bin:$PATH 
-```
-* Confirm the `htslib` installation by
-```text
-$ tabix
-
-Version: 1.9
-Usage:   tabix [OPTIONS] [FILE] [REGION [...]]
+java -version
+NXF_VER=26.04.2 nextflow -version
+conda --version
 ```
 
-2. Install [Nextflow](https://www.nextflow.io/docs/latest/install.html)
+Nextflow 26.04 and later enables [strict syntax](https://docs.seqera.io/nextflow/strict-syntax) by default. The test below sets `NXF_SYNTAX_PARSER=v2` explicitly so it also verifies that parser setting. Do not switch to the legacy parser to run this pipeline.
+
+## Prepare the conversion chain
+
+The supplied dataset uses GRCh37 coordinates. Converting it to GRCh38 needs a UCSC liftover chain, which describes how positions correspond between the two assemblies. If automatic download fails, download the file over HTTPS into pyliftover's cache:
+
 ```bash
-java -version # Java v8+ required
-# openjdk 11.0.13 2021-10-19
-curl -fsSL get.nextflow.io | bash
-chmod +x nextflow
-mv nextflow ~/bin/
-```
-* Confirm the the `nextflow` installation by
-```text 
-$ nextflow info
-
-Version: 24.10.0 build 5928
-Created: 27-10-2024 18:36 UTC (18:36 BST)
-System: Linux 4.18.0-513.5.1.el8_9.x86_64
-Runtime: Groovy 4.0.23 on Java HotSpot(TM) 64-Bit Server VM 17.0.4.1+1-LTS-2 Encoding: UTF-8 (UTF-8)
+mkdir -p "$HOME/.pyliftover"
+curl --fail --location \
+  https://hgdownload.soe.ucsc.edu/goldenPath/hg19/liftOver/hg19ToHg38.over.chain.gz \
+  -o "$HOME/.pyliftover/hg19ToHg38.over.chain.gz"
 ```
 
-3. Next, install [Singularity](https://docs.sylabs.io/guides/3.0/user-guide/installation.html), [Docker](https://docs.docker.com/engine/install/) or [Anaconda](https://docs.conda.io/projects/conda/en/latest/user-guide/install/index.html). Note that using Singularity or Docker is recommended.
+## Run the test pipeline
 
-* Before starting the installation, it's a good idea to check if any of these tools are already installed on your system:
-```text
-$ singularity --version
-singularity-ce version 4.1.4-1.el8
+Run this command from a fresh output directory:
 
-$ docker --version
-Docker version 27.2.0, build 3ab4256
-
-$ conda --version
-conda 23.11.0
+```bash
+NXF_VER=26.04.2 NXF_SYNTAX_PARSER=v2 nextflow run gwas-catalog/sumstats-harmoniser \
+  -r main -profile test,conda
 ```
 
-## Run your first harmonisation pipeline
-To run your first harmonization pipeline, execute the following command:
-``` bash
-nextflow run  EBISPOT/gwas-sumstats-harmoniser -r $release_version -profile test,singularity
-```
-🚨 If you did not choose to install Singularity, remember to replace `singularity` with `docker` or `conda`.
+Nextflow downloads the pipeline into its assets cache, creates the Conda environment, and processes `GCST1.tsv` with its metadata and the chromosome 1 and 22 reference files in `test_data/`.
 
-Once Nextflow starts running:
-1. It will download the `gwas-sumstats-harmoniser` pipeline from Github into the global cache `~/.nextflow/assets`. (Please note that in the nextflow, `-r` determines which version of the pipeline to use, for example, "v1.1.10"; while `--version` will only decide what is recorded in the  [`running.log`](../Explanation/output-folder-structure#running-log-summary-the-whole-harmonisation-process) file.)
-2. It will pull the Docker image from [Docker Hub](https://hub.docker.com/r/ebispot/gwas-sumstats-harmoniser) and built Singularity container.
-3. Using the input files `random_name.tsv`,`random_name.tsv-meta.yaml`  along with a small test reference file provided in the ` ~/.nextflow/assets/EBISPOT/gwas-sumstats-harmoniser/test_data`, it will execute the pipeline.
-4. Once the pipeline executes, you can monitor the progress in the terminal, which may look like this:
-``` bash
- N E X T F L O W   ~  version 24.04.2
+The `-r` option selects the pipeline branch or release. The pipeline's `--version` parameter only controls the version written to the running log.
 
-Launching `https://github.com/EBISPOT/gwas-sumstats-harmoniser` [maniac_mestorf] DSL2 - revision: 67198bb9e7
+For a local checkout, the smoke-test script also checks the final data, index, metadata and log:
 
-Harmonizing the file ~/.nextflow/assets/EBISPOT/gwas-sumstats-harmoniser/test_data/random_name.tsv
-executor >  local (13)
-[9a/05e067] NFC…ATALOGHARM:major_direction:map_to_build (random_name) | 1 of 1 ✔
-[cc/fef59c] NFC…ajor_direction:ten_percent_counts (random_name_chr22) | 2 of 2 ✔
-[46/626f6f] NFC…:major_direction:ten_percent_counts_sum (random_name) | 1 of 1 ✔
-[1c/b92ff2] NFC…_direction:generate_strand_counts (random_name_chr22) | 2 of 2 ✔
-[b7/3f81cb] NFC…major_direction:summarise_strand_counts (random_name) | 1 of 1 ✔
-[67/216e41] NFC…TALOGHARM:main_harm:harmonization (random_name_chr22) | 2 of 2 ✔
-[a9/336d51] NFC…OGHARM:main_harm:concatenate_chr_splits (random_name) | 1 of 1 ✔
-[64/8a8fec] NFC…HARM:GWASCATALOGHARM:quality_control:qc (random_name) | 1 of 1 ✔
-[6e/fb619c] NFC…GHARM:quality_control:harmonization_log (random_name) | 1 of 1 ✔
-[48/1ae6d4] NFC…OGHARM:quality_control:update_meta_yaml (random_name) | 1 of 1 ✔
-[chr1, chr22,  is being harmonized]
+```bash
+bash /absolute/path/to/sumstats-harmoniser/test_data/pipeline_test.sh
 ```
 
-In your current directory, you will find a folder named `random_name` that contains all intermediate files and the final result.
+Keep the work directory and Nextflow cache to reuse completed tasks with `-resume`.
 
-```text
-./random_name/
-├── 1_map_to_build
-│   ├── 1.merged
-│   ├── 22.merged
-│   ├── random_name.tsv-meta.yaml
-│   └── unmapped
-├── 2_ten_sc
-│   ├── ten_percent_chr1.sc
-│   └── ten_percent_chr22.sc
-├── 4_harmonization
-│   ├── chr1.merged.hm
-│   ├── chr1.merged.log.tsv.gz
-│   ├── chr22.merged.hm
-│   └── chr22.merged.log.tsv.gz
-├── 5_qc
-│   ├── harmonised.qc.tsv
-│   ├── harmonised.tsv
-│   └── report.txt
-├── final
-│   ├── random_name.h.tsv.gz
-│   ├── random_name.h.tsv.gz-meta.yaml
-│   ├── random_name.h.tsv.gz.tbi
-│   └── random_name.running.log
-└── ten_percent_total_strand_count.tsv
-```
-This output confirms that the pipeline has been successfully executed and is ready to process larger real datasets.
+## Check the results
+
+Results appear under `GCST1/` in the directory where the command runs. Numbered directories contain intermediate files. The `final/` directory contains:
+
+- `GCST1.h.tsv.gz`: harmonised summary statistics.
+- `GCST1.h.tsv.gz.tbi`: the tabix index.
+- `GCST1.h.tsv.gz-meta.yaml`: updated metadata.
+- `GCST1.running.log`: the harmonisation report.
+
+A successful process exit means the workflow ran. Check the running log for the data's harmonisation outcome before using the results.

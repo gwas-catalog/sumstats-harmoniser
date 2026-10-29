@@ -1,141 +1,150 @@
-# gwas-sumstats-harmoniser
+# GWAS summary statistics harmoniser
 
-👋 Welcome to our first release of the [documentation](https://ebispot.github.io/gwas-sumstats-harmoniser) for gwas-sumstat-harmoniser!👋
+> [!IMPORTANT]
+> You do not need to run the [summary statistics harmoniser](https://github.com/gwas-catalog/sumstats-harmoniser) before submitting data to the GWAS Catalog. The GWAS Catalog will harmonise SNP data automatically where applicable.
 
-GWAS Summary Statistics Data Harmonisation pipeline aims to bring the variants to the desired genome assembly and then harmonises variants to match variants in reference data.
+This pipeline harmonises GWAS summary statistics: it converts variant locations to the target genome assembly and aligns variants with reference data. It maps variant identifiers to locations, identifies their orientation, resolves rsIDs from locations and alleles, and aligns variants to the reference strand.
 
-The harmonisation process is the following:
-* a) Mapping variant IDs to locations.
-* b) Find the orientation of the variants. 
-* c) Resolve RSIDs from locations and alleles 
-* d) Orient the variants to the reference strand.
+See the [pipeline documentation](https://gwas-catalog.github.io/sumstats-harmoniser/) for more detail.
 
-## Prerequisites 
-### Memory
-To optimise for speed, the pipeline allocates 28GB for the mapping variants on all chromosomes. You could lower this to around 20GB, but expect failures anywhere lower. For any user who wants to run on the local computer, we suggest running chr22 for testing purposes.
-### Packages
-Compulsory:
-1. [HTSlib for tabix](http://www.htslib.org/download/)
-2. [Nextflow (>=22.04.0)](https://www.nextflow.io/docs/latest/getstarted.html#installation)
+## Requirements
 
+Install Nextflow 26.04.2 and Conda. Follow the [Nextflow installation guide](https://www.nextflow.io/docs/latest/getstarted.html#installation) for its Java requirements. The Conda environment provides Python 3.13, tabix and the Python packages used by the pipeline. Nextflow 26.04.2 is the tested version. Strict syntax is enabled by default in Nextflow 26.04 and later; do not disable it for this pipeline.
 
-optional:
-1. Conda  
-2. or Singularity (3.7.x or higher)
-3. or Docker
+The variant mapping step requests 28 GB of memory. Reducing this to about 20 GB may work, but lower limits can cause failures. For a small local trial, use the test dataset or process chromosome 22 only.
 
-## 1. Download the pipeline and test it on a minimal dataset with a single command:
+> [!NOTE]
+> We no longer publish images on Docker Hub. If a container is required, build an image using the repository's [Dockerfile](Dockerfile). See the [build guidance](https://github.com/gwas-catalog/sumstats-harmoniser/discussions/150#discussioncomment-19257731).
+
+## Run a small test
+
+```bash
+NXF_VER=26.04.2 NXF_SYNTAX_PARSER=v2 nextflow run gwas-catalog/sumstats-harmoniser -r main -profile test,conda
 ```
-nextflow run  EBISPOT/gwas-sumstats-harmoniser -profile test,<docker/singularity/conda>
+
+Nextflow downloads the pipeline and reuses it for later runs. By default, downloaded pipelines are stored under `$HOME/.nextflow/assets`.
+
+The test converts GRCh37 coordinates to GRCh38. If automatic chain-file download fails, cache the [UCSC conversion file](https://hgdownload.soe.ucsc.edu/goldenPath/hg19/liftOver/hg19ToHg38.over.chain.gz) before running it:
+
+```bash
+mkdir -p "$HOME/.pyliftover"
+curl --fail --location \
+  https://hgdownload.soe.ucsc.edu/goldenPath/hg19/liftOver/hg19ToHg38.over.chain.gz \
+  -o "$HOME/.pyliftover/hg19ToHg38.over.chain.gz"
 ```
-This repository is stored in the Nextflow home directory, that is by default the $HOME/.nextflow path, and thus will be reused for any further executions.
 
-## 2. Reference preparation
+To test a local checkout, run `bash /absolute/path/to/sumstats-harmoniser/test_data/pipeline_test.sh` from a fresh output directory. This checks strict syntax and the final output files. To check that two studies both complete the extra strand-count step, run `bash /absolute/path/to/sumstats-harmoniser/test_data/batch_pipeline_test.sh` from another fresh output directory.
 
-The resource bundle is a collection of standard files for harmonising GWAS summary statistics data. We support the Ensembl variants VCF reference (hg38, dbSNP 151) and synonyms table . These files can be directly downloaded from our [FTP](https://ftp.ebi.ac.uk/pub/databases/gwas/harmonisation_resources/) server.
 
-**OR**
+## Prepare reference files
 
-Users can also prepare your own reference:
+The reference bundle contains files used to harmonise the data, including Ensembl variant reference data (GRCh38, dbSNP 151) and a synonyms table. Download the bundle from the [GWAS Catalog reference files server](https://ftp.ebi.ac.uk/pub/databases/gwas/harmonisation_resources/).
+
+Alternatively, prepare reference files with the pipeline:
+
+```bash
+nextflow run gwas-catalog/sumstats-harmoniser -r main \
+  -profile standard,conda \
+  --reference \
+  --ref /absolute/path/to/reference
 ```
-nextflow run  EBISPOT/gwas-sumstats-harmoniser \
---reference \
---ref 'full path to store reference' \
--profile executor,singularity/conda (running on the cluster) or -profile standard,docker/conda  (running locally)
-```
-Default reference were originally downloaded from 
-```
-remote_vcf_location = 'ftp://ftp.ensembl.org/pub/current_variation/vcf/homo_sapiens'
-remote_ensembl_variation = 'ftp://ftp.ensembl.org/pub/release-100/mysql/homo_sapiens_variation_100_38'
-```
-Other version can de defined by using `--remote_vcf_location` and `--remote_ensembl_variation`.
-If you want to only run specific chromsomes, `--chrom 22` or `--chromlist 22,X,Y` are available to set it
 
+The reference preparation defaults are defined in [config/reference.config](config/reference.config):
 
-## 3. Running the pipeline:
-### 3.1 General users
-
-Step1: Prepare input file:
-* Sumstats are correctly formatted using the validator.
-* Yaml file containing `genome_assembly` and `coordinate_system`
+```text
+remote_vcf_location = ftp://ftp.ensembl.org/pub/current_variation/vcf/homo_sapiens
+remote_ensembl_variation = ftp://ftp.ensembl.org/pub/release-100/mysql/homo_sapiens_variation_100_38
 ```
-# Study meta-data
+
+Use `--remote_vcf_location` and `--remote_ensembl_variation` to choose other sources. Use `--chrom 22` for one chromosome or `--chromlist 22,X,Y` for several.
+
+## Prepare input files
+
+Format and validate the summary statistics using [GWAS SumStats Tools](https://github.com/gwas-catalog/gwas-sumstats-tools). Each data file also needs a YAML metadata file beside it. Append `-meta.yaml` to the full data filename: for example, `study.tsv` needs `study.tsv-meta.yaml`.
+
+The metadata must describe the genome assembly and coordinate system. This example uses GRCh37 and positions counted from 1. Replace the example values, including the filename and checksum, with values for the input data.
+
+```yaml
 date_metadata_last_modified: 2023-02-09
-
-# Genotyping Information
 genome_assembly: GRCh37
 coordinate_system: 1-based
-
-# Summary Statistic information
-data_file_name: gwas_sumstat_name.tsv
+data_file_name: study.tsv
 file_type: GWAS-SSF v0.1
 data_file_md5sum: 32ce41c3dca4cd9f463a0ce7351966fd
-
-# Harmonization status
 is_harmonised: false
 is_sorted: false
-``` 
-
-Step2: Run the pipeline.
-  
-Harmonising one file:
-
-```
-nextflow run  EBISPOT/gwas-sumstats-harmoniser \
---ref 'full path to store reference' \
---harm \
---file Full_path_of_the_file_to_be_harmonised or --list path_of_list.txt \
--profile executor,singularity/conda or -profile standard,docker/conda
-```
-Harmonising a batch of files in list.txt file, which is a txt file that each row is a full path of tsv files to be harmonised. 
-
-All results will be stored in the current working directory.
-
-### 3.2 GWAS catalog users
-
-We constructed a customized pipeline for GWAS catalog daily running. This pipeline will automatically capture the first 200 studies from all_harm_folder and move files to the current working folder. Then harmonise all files and store intermediate files in the working folder. Successfully harmonised files' results (*.h.tsv.gz, *.tsv.gz.tbi and *.running.log) will be moved to ftp_folder, and files that failed to be harmonised are moved to failed_folder. All paths can be customized in the file $HOME/.nextflow/assets/EBISPOT/gwas-sumstats-harmoniser/config/gwascatalog.config.
-```
-nextflow run  EBISPOT/gwas-sumstats-harmoniser \
---ref 'full path to store reference' \
---gwascatalog \
--profile executor,singularity/
 ```
 
-### 3.3. Other options:
-* -resume (Execute the script using the cached results)
+## Run the pipeline
 
-### 3.4. Other Executors:
-To run the harmonisation pipeline with other executors, user can import the customized config files using `--custom_config path_of_custom_config` and using `-profile` to select the process configuration strategy.
- ```
+### One file
+
+```bash
+nextflow run gwas-catalog/sumstats-harmoniser -r main \
+  -profile standard,conda \
+  --harm \
+  --ref /absolute/path/to/reference \
+  --file /absolute/path/to/study.tsv
+```
+
+### Several files
+
+Create a text file with one absolute data file path per line. Each data file needs its own metadata file.
+
+```bash
+nextflow run gwas-catalog/sumstats-harmoniser -r main \
+  -profile standard,conda \
+  --harm \
+  --ref /absolute/path/to/reference \
+  --list /absolute/path/to/list.txt
+```
+
+Results are written below the directory where the command runs, grouped by study. Intermediate results appear in numbered step directories; final results appear in each study's `final` directory. Nextflow also keeps task files in its work directory.
+
+Add `-resume` to reuse cached results when restarting a run. Keep the work directory and Nextflow cache for this to work.
+
+### Cluster settings and environment caching
+
+For the repository's cluster settings, use `-profile executor,conda` and review [config/executor.config](config/executor.config) first.
+
+To use other settings, create a custom configuration file, such as `custom.config`:
+
+```groovy
 profiles {
-
     cluster {
         process.executor = 'sge'
         process.queue = 'long'
-        process.memory = '10GB'
     }
-
-    cloud {
-        process.executor = 'cirrus'
-        process.container = 'cbcrg/imagex'
-        docker.enabled = true
-    }
-
 }
- ```
-Conda environments are stored on the file system. By default Nextflow instructs Conda to save the required environments in the pipeline work directory. Therefore the same environment can be created/saved multiple times across multiple executions when using a different work directory. You can specify the directory where the Conda environments are stored using the conda.cacheDir in the custom_config file. More setting about executors and container can refer to 
-[Nextflow’s documentation](https://www.nextflow.io/docs/latest/executor.html).
- 
-# 4. Harmonisation steps:
-More information about the harmonisation process refers to [GWAS catalog documents](https://www.ebi.ac.uk/gwas/docs/methods/summary-statistics) and [our documentation](https://ebispot.github.io/gwas-sumstats-harmoniser-documentation/)
 
-# 5. Contact us:
-🫶 We'd love to hear from you!
+conda.cacheDir = '/absolute/path/to/shared/conda-cache'
+```
 
-* To provide feedback or ask a question, contact the GWAS Catalog team on gwas-info@ebi.ac.uk.
-* If you believe you’ve encountered a bug, please don’t hesitate to report it in our [GitHub repository](https://github.com/EBISPOT/gwas-sumstats-harmoniser/issues/new?assignees=&labels=bug&projects=&template=bug_report.yml&title=%5BBug%5D%3A+).
-* If you encounter any issues while running the pipeline, feel free to join the discussion in the [gwas-sumstats-harmoniser Discussions](https://github.com/EBISPOT/gwas-sumstats-harmoniser/discussions)!
+Pass it with `--custom_config /absolute/path/to/custom.config -profile cluster,conda`. Adjust the executor and queue for the cluster. Process memory limits are defined in [config/basic.config](config/basic.config).
 
-# 6. Citation:
-If you use the NHGRI-EBI GWAS Catalog tool in your research,  please refer to the "[How to Cite the NHGRI-EBI GWAS Catalog, Data, or Diagrams](https://www.ebi.ac.uk/gwas/docs/about#:~:text=How%20to%20cite%20the%20NHGRI%2DEBI%20GWAS%20Catalog%2C%20data%20therein%20or%20diagram%3A)" section on our website for proper citation guidelines.
+By default, Nextflow stores Conda environments in the work directory. Setting `conda.cacheDir` allows runs with different work directories to reuse environments. On a cluster, use a path that all compute nodes can access. See the [Nextflow executor documentation](https://www.nextflow.io/docs/latest/executor.html) for supported systems.
 
+### GWAS Catalog operations
+
+The `--gwascatalog` mode supports the GWAS Catalog's routine processing. It reads data files from `--all_harm_folder`, harmonises them, and uses the file-handling steps configured in [config/gwascatalog.config](config/gwascatalog.config). Review these settings before running this mode: they include moving result files.
+
+```bash
+nextflow run gwas-catalog/sumstats-harmoniser -r main \
+  -profile executor,conda \
+  --gwascatalog \
+  --ref /absolute/path/to/reference \
+  --all_harm_folder /absolute/path/to/input \
+  --ftp /absolute/path/to/results
+```
+
+## Methods and support
+
+Read about the [GWAS Catalog harmonisation methods](https://www.ebi.ac.uk/gwas/docs/methods/summary-statistics) and the [pipeline documentation](https://gwas-catalog.github.io/sumstats-harmoniser/).
+
+- Email the GWAS Catalog team at gwas-info@ebi.ac.uk with questions or feedback.
+- Report bugs in [GitHub Issues](https://github.com/gwas-catalog/sumstats-harmoniser/issues).
+- Ask questions in [GitHub Discussions](https://github.com/gwas-catalog/sumstats-harmoniser/discussions).
+
+## Citation
+
+If this tool contributes to research, follow the [GWAS Catalog citation guidance](https://www.ebi.ac.uk/gwas/docs/about).
