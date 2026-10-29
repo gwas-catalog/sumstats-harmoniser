@@ -55,12 +55,6 @@ workflow NFCORE_GWASCATALOGHARM {
             println "Please set --threshold 0.99 or set threshold in ./config/default_params.config "
             System.exit(1)
             }
-        
-        if (!params.version) {
-            println " ERROR: Please specific the pipeline version you are running (e.g. v1.1.9) \
-            Please set --version and try again (: "
-            System.exit(1)
-            }   
     }
 
     // check conditinal input parameters

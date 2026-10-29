@@ -29,7 +29,6 @@ Parameters Explained:
 | Parameter         | Description                                                                                                   |
 |-------------------|---------------------------------------------------------------------------------------------------------------|
 | `-r`           | Revision of the project to inspect (either a git branch, tag or commit SHA number).                                                         |
-| `--version`           | A parameter that will record the version of the pipeline in the final `runnning.log` file.                                                         |
 | `--ref`           | Specifies the path where reference files are stored.                                                         |
 | `--harm`          | Executes the harmonisation model to harmonise the summary statistics based on the reference.                 |
 | `--file`          | Specifies the full path of the summary statistics file to be harmonised.                                     |
@@ -47,7 +46,6 @@ params {
     to_build='38'
     chrom=['1','2','3','4','5','6','7','8','9','10','11','12','13','14','15','16','17','18','19','20','21','22','X','Y','MT']
     threshold='0.99'
-    version='v1.2.0'
     }
 ```
 

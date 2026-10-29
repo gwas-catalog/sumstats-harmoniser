@@ -13,6 +13,9 @@ nextflow run "$project_dir" -profile test,conda "$@"
 for suffix in h.tsv.gz h.tsv.gz.tbi h.tsv.gz-meta.yaml running.log; do
     test -s "GCST1/final/GCST1.$suffix"
 done
+expected_version="$(nextflow config "$project_dir" -flat | awk -F "'" '$1 == "manifest.version = " { print $2 }')"
+test -n "$expected_version"
+grep -Fxq "    A. Pipeline Version: $expected_version" GCST1/final/GCST1.running.log
 gzip -t GCST1/final/GCST1.h.tsv.gz
 grep -q '^is_harmonised: true$' GCST1/final/GCST1.h.tsv.gz-meta.yaml
 grep -q '^is_sorted: true$' GCST1/final/GCST1.h.tsv.gz-meta.yaml

@@ -39,7 +39,7 @@ NXF_VER=26.04.2 NXF_SYNTAX_PARSER=v2 nextflow run gwas-catalog/sumstats-harmonis
 
 Nextflow downloads the pipeline into its assets cache, creates the Conda environment, and processes `GCST1.tsv` with its metadata and the chromosome 1 and 22 reference files in `test_data/`.
 
-The `-r` option selects the pipeline branch or release. The pipeline's `--version` parameter only controls the version written to the running log.
+The `-r` option selects the pipeline branch or release. The running log reads the pipeline version from `manifest.version` in `nextflow.config`. There is no separate `--version` parameter to maintain.
 
 For a local checkout, the smoke-test script also checks the final data, index, metadata and log:
 
