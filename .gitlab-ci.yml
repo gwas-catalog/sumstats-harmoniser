@@ -22,7 +22,7 @@ build:
    - docker build --cache-from $CI_REGISTRY_IMAGE:latest -t $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA .
    - docker push $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA
    - |
-     if [[ "$CI_COMMIT_REF_NAME" == "master" ]]; then
+     if [[ "$CI_COMMIT_REF_NAME" == "main" ]]; then
         docker tag $CI_REGISTRY_IMAGE:$CI_COMMIT_SHA $CI_REGISTRY_IMAGE:latest
         docker push $CI_REGISTRY_IMAGE:latest
      elif [[ "$CI_COMMIT_REF_NAME" == "dev" ]]; then
@@ -30,7 +30,7 @@ build:
         docker push $CI_REGISTRY_IMAGE:test
       fi
   only:
-   - master
+   - main
    - dev
 
 build_release:
