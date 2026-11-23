@@ -35,7 +35,7 @@ request() {
 payload=$(jq -n --rawfile script "$(dirname -- "${BASH_SOURCE[0]}")/prepare_sif.sh" \
     --arg uri "docker://$CI_REGISTRY_IMAGE@$HARMONISER_IMAGE_DIGEST" \
     --arg sif "$sif_path" --arg cwd "$sif_dir" --arg log "$log_path" \
-    --arg module_init "${MODULE_INIT:-/etc/profile.d/modules.sh}" \
+    --arg module_init "${MODULE_INIT:-}" \
     '{
         job: {
             script: $script,
