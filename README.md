@@ -28,7 +28,9 @@ In GitLab, set the following variable names separately for the `dev` and `prod` 
 
 Migrate the intended destinations from the legacy `SW_DIR_DEV` and `SW_DIR` settings to the new scoped variable. The `prepare_sif` job publishes `sumstats-harmoniser-dev.sif` or `sumstats-harmoniser-prod.sif` in that environment's directory. It validates each new image before replacing the existing file.
 
-For scheduled Nextflow runs, load a container config that sets `process.ext.singularity` to the absolute SIF path and `process.ext.singularity_version` to an empty string. Select the workflow source revision separately with `nextflow run -r`.
+The Slurm job also checks out the GitLab commit that built the image into the checkout next to the SIF, named `sumstats-harmoniser-dev` or `sumstats-harmoniser-prod`. The Codon deployment account needs non-interactive SSH read access to this GitLab project and the GitLab host key in its known hosts. The job creates the checkout on the first deployment and updates it in place.
+
+For scheduled runs, use `nextflow -c "$nf_conf" run "$HARMONISER_SIF_DIR/sumstats-harmoniser-prod/main.nf"` with the existing workflow arguments. In the config, set `process.ext.singularity` to the absolute SIF path and `process.ext.singularity_version` to an empty string. Schedule deployments between harmonisation runs, since Nextflow can read workflow files throughout a run.
 
 ## Run a small test
 
