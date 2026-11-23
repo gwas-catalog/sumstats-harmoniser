@@ -9,20 +9,24 @@ set -euo pipefail
 : "${CI_REGISTRY_IMAGE:?enable the GitLab container registry}"
 : "${HARMONISER_SIF_DIR:?set HARMONISER_SIF_DIR for this environment}"
 : "${HARMONISER_IMAGE_DIGEST:?missing the build image digest}"
-: "${IMAGE_TAG:?missing image tag}"
+: "${DEPLOY_ENV:?set DEPLOY_ENV to dev or prod}"
 
 [[ $HARMONISER_SIF_DIR == /* && $HARMONISER_SIF_DIR != / ]] || {
     echo 'HARMONISER_SIF_DIR must be an absolute shared directory' >&2
     exit 1
 }
-[[ $HARMONISER_IMAGE_DIGEST =~ ^sha256:[a-f0-9]{64}$ && $IMAGE_TAG =~ ^[a-zA-Z0-9_.-]+$ ]] || {
-    echo 'Invalid image digest or tag' >&2
+[[ $HARMONISER_IMAGE_DIGEST =~ ^sha256:[a-f0-9]{64}$ ]] || {
+    echo 'Invalid image digest' >&2
+    exit 1
+}
+[[ $DEPLOY_ENV == dev || $DEPLOY_ENV == prod ]] || {
+    echo 'DEPLOY_ENV must be dev or prod' >&2
     exit 1
 }
 
 api_url=${SLURM_REST_URL%/}/slurm/v0.0.42
 sif_dir=${HARMONISER_SIF_DIR%/}
-sif_path="$sif_dir/sumstats-harmoniser_${IMAGE_TAG}_${HARMONISER_IMAGE_DIGEST#sha256:}.sif"
+sif_path="$sif_dir/sumstats-harmoniser-$DEPLOY_ENV.sif"
 log_path="$sif_dir/prepare-harmoniser-sif-%j.log"
 
 request() {

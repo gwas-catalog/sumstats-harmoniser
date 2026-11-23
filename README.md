@@ -26,7 +26,9 @@ In GitLab, set the following variable names separately for the `dev` and `prod` 
 - `SLURM_REST_URL`, `SLURM_REST_USER` and `SLURM_REST_TOKEN` configure Slurm REST submission.
 - `CI_DEPLOY_USER` and `CI_DEPLOY_PASSWORD` identify a GitLab deploy token with `read_registry` access.
 
-Migrate the intended destinations from the legacy `SW_DIR_DEV` and `SW_DIR` settings to the new scoped variable. The `prepare_sif` job logs the published path, which an operator can pass to Nextflow in a container config override.
+Migrate the intended destinations from the legacy `SW_DIR_DEV` and `SW_DIR` settings to the new scoped variable. The `prepare_sif` job publishes `sumstats-harmoniser-dev.sif` or `sumstats-harmoniser-prod.sif` in that environment's directory. It validates each new image before replacing the existing file.
+
+For scheduled Nextflow runs, load a container config that sets `process.ext.singularity` to the absolute SIF path and `process.ext.singularity_version` to an empty string. Select the workflow source revision separately with `nextflow run -r`.
 
 ## Run a small test
 

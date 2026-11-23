@@ -15,15 +15,11 @@ if ! module load singularityce/3.10.3; then
 fi
 singularity --version
 
-if [[ -f $SIF_PATH ]]; then
-    singularity inspect "$SIF_PATH" >/dev/null
-else
-    pull_dir=$(mktemp -d "${SIF_PATH%/*}/.pull.XXXXXX")
-    trap 'rm -rf -- "$pull_dir"' EXIT
-    singularity pull "$pull_dir/image.sif" "$IMAGE_URI"
-    singularity inspect "$pull_dir/image.sif" >/dev/null
-    chmod 0640 "$pull_dir/image.sif"
-    mv -- "$pull_dir/image.sif" "$SIF_PATH"
-fi
+pull_dir=$(mktemp -d "${SIF_PATH%/*}/.pull.XXXXXX")
+trap 'rm -rf -- "$pull_dir"' EXIT
+singularity pull "$pull_dir/image.sif" "$IMAGE_URI"
+singularity inspect "$pull_dir/image.sif" >/dev/null
+chmod 0640 "$pull_dir/image.sif"
+mv -fT -- "$pull_dir/image.sif" "$SIF_PATH"
 
 printf 'Published SIF: %s\n' "$SIF_PATH"
