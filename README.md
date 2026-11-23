@@ -16,6 +16,18 @@ The variant mapping step requests 28 GB of memory. Reducing this to about 20 GB 
 > [!NOTE]
 > We no longer publish images on Docker Hub. If a container is required, build an image using the repository's [Dockerfile](Dockerfile). See the [build guidance](https://github.com/gwas-catalog/sumstats-harmoniser/discussions/150#discussioncomment-19257731).
 
+## Publishing container images on EMBL-EBI GitLab
+
+The same GitLab jobs publish images for the `dev` branch and production release tags of the form `vX.Y.Z`. CI pushes the Docker image to the project's Container Registry, then submits a Codon Slurm job to pull the image by digest and publish a Singularity SIF.
+
+In GitLab, set the following variable names separately for the `dev` and `prod` environment scopes.
+
+- `HARMONISER_SIF_DIR` is the existing absolute directory where the Slurm job writes the SIF and log. Use separate shared directories for the two environments. Use a shared group for the Slurm and workflow accounts and set the directory's setgid bit so the SIF inherits that group.
+- `SLURM_REST_URL`, `SLURM_REST_USER` and `SLURM_REST_TOKEN` configure Slurm REST submission.
+- `CI_DEPLOY_USER` and `CI_DEPLOY_PASSWORD` identify a GitLab deploy token with `read_registry` access.
+
+Migrate the intended destinations from the legacy `SW_DIR_DEV` and `SW_DIR` settings to the new scoped variable. The `prepare_sif` job logs the published path, which an operator can pass to Nextflow in a container config override.
+
 ## Run a small test
 
 ```bash
