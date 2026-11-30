@@ -33,7 +33,12 @@ def list_headers(csv_file):
     return header_list
 
 def get_harmonisation_mapper_args(csv_file):
-    arg_list = ["{v} {k}".format(k=k, v=v) for k, v in HARMONISER_ARG_MAP.items() if k in list_headers(csv_file)]
+    headers = list_headers(csv_file)
+    arg_map = HARMONISER_ARG_MAP.copy()
+    if 'z-score' in headers:
+        arg_map.pop(ZSCORE_DSET)
+        arg_map['z-score'] = '--zscore_col'
+    arg_list = ["{v} {k}".format(k=k, v=v) for k, v in arg_map.items() if k in headers]
     harm_args = " ".join(arg_list)
     return harm_args
 
