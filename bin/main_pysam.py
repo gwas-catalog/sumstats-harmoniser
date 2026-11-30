@@ -25,6 +25,7 @@ def main():
     # Get args
     global args
     args = parse_args()
+    zscore_col = args.zscore_col or "z_score"
     # Intitate handles and counters
     header_written = False
     strand_counter = Counter()
@@ -33,6 +34,9 @@ def main():
     if args.hm_sumstats:
         out_handle = open_gzip(args.hm_sumstats, "wb")
         out_header = SumStatsTable(sumstats_file=args.sumstats)._set_header_order()
+        if zscore_col == "z-score" and not any(h in out_header for h in ("beta", "odds_ratio", "hazard_ratio")):
+            out_header.remove(zscore_col)
+            out_header.insert(4, zscore_col)
         tag_neg_log_10_p_value=False
         if "neg_log_10_p_value" in out_header:
             out_header.remove("neg_log_10_p_value")
@@ -161,7 +165,7 @@ def main():
             out_raw["other_allele"] = ss_rec.hm_other_al.str() if vcf_rec and ss_rec.is_harmonised else args.na_rep_out
             out_raw["beta"] = ss_rec.beta if ss_rec.beta is not None and ss_rec.is_harmonised else args.na_rep_out
             out_raw["odds_ratio"] = ss_rec.oddsr if ss_rec.oddsr is not None and ss_rec.is_harmonised else args.na_rep_out
-            out_raw["z_score"] = ss_rec.zscore if ss_rec.zscore is not None and ss_rec.is_harmonised else args.na_rep_out
+            out_raw[zscore_col] = ss_rec.zscore if ss_rec.zscore is not None and ss_rec.is_harmonised else args.na_rep_out
             out_raw["ci_lower"] = ss_rec.oddsr_lower if ss_rec.oddsr_lower is not None and ss_rec.is_harmonised else args.na_rep_out
             out_raw["ci_upper"] = ss_rec.oddsr_upper if ss_rec.oddsr_upper is not None and ss_rec.is_harmonised else args.na_rep_out
             out_raw["effect_allele_frequency"] = ss_rec.eaf if ss_rec.eaf is not None and ss_rec.is_harmonised else args.na_rep_out
@@ -179,7 +183,7 @@ def main():
             except:
                 out_raw["standard_error"]=args.na_rep_out
             # Add other data from summary stat file
-            outed=["chromosome","base_pair_location","p_value","effect_allele","other_allele","effect_allele_frequency","beta","odds_ratio","rsid","standard_error","ci_upper","ci_lower","hm_coordinate_conversion","z_score"]
+            outed=["chromosome","base_pair_location","p_value","effect_allele","other_allele","effect_allele_frequency","beta","odds_ratio","rsid","standard_error","ci_upper","ci_lower","hm_coordinate_conversion",zscore_col]
             for key in ss_rec.data:
                 if key not in outed:
                     value = ss_rec.data[key] if not is_missing_value(ss_rec.data[key]) else args.na_rep_out
