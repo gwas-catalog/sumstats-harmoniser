@@ -14,9 +14,9 @@ class SumStatRecord:
         self.other_al = other_al
         self.effect_al = effect_al
         self.data = data
-        self.beta = safe_float(beta) if not is_missing_value(beta) else None
+        self.beta = safe_float(beta, preserve_zero=True) if not is_missing_value(beta) else None
         self.oddsr = safe_float(oddsr) if not is_missing_value(oddsr) else None
-        self.zscore = safe_float(zscore) if not is_missing_value(zscore) else None
+        self.zscore = safe_float(zscore, preserve_zero=True) if not is_missing_value(zscore) else None
         self.oddsr_lower = safe_float(oddsr_lower) if not is_missing_value(oddsr_lower) else None
         self.oddsr_upper = safe_float(oddsr_upper) if not is_missing_value(oddsr_upper) else None
         self.rsid = str(rsid) if not is_missing_value(rsid) else None
@@ -122,16 +122,17 @@ class SumStatRecord:
                           "  EAF          : " + str(self.eaf)
                           ])
 
-def safe_float(value):
-    ''' Convert to float, rounding to sys.float_info.max if reach 64bit
-        precision limit. Only to be used on values > 0.
+def safe_float(value, preserve_zero=False):
+    ''' Convert to float, clipping positive numerical extremes.
+        Preserve exact zero for signed effects when requested.
     Args:
         value (float)
+        preserve_zero (bool): Keep zero instead of clipping it to float_info.min.
     Returns:
         float
     '''
     value = float(value)
-    if value == 0.0:
+    if value == 0.0 and not preserve_zero:
         value = sys.float_info.min
     elif value == float('Inf'):
         value = sys.float_info.max
