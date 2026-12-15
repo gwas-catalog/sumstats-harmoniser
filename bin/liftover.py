@@ -42,12 +42,17 @@ def isNumber(value):
 
 
 def map_bp_to_build_via_liftover(chromosome, bp, build_map, coordinate):
-    if isNumber(chromosome) and isNumber(bp):
-        data = build_map.convert_coordinate('chr' + str(int(chromosome)), int(bp)-int(coordinate))
-        if data is not None:
-            if len(data) > 0:
-                return str(data[0][1]+int(1))
-    return None
+    if str(chromosome) in ('X', '23'):
+        contig = 'chrX'
+    elif isNumber(chromosome):
+        contig = f'chr{int(chromosome)}'
+    else:
+        return None
+    if not isNumber(bp):
+        return None
+
+    matches = build_map.convert_coordinate(contig, int(bp) - int(coordinate))
+    return str(matches[0][1] + 1) if matches else None
 
 
 def map_bp_to_build_via_ensembl(chromosome, bp, from_build, to_build):

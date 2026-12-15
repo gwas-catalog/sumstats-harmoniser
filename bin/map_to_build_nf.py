@@ -158,7 +158,7 @@ def merge_ss_vcf(ss, vcf, from_build, to_build, chroms, coordinate):
     # merge "rs" and "lo" result to write the output
     combined_df = pd.concat([merged_vcf, ssdf], ignore_index=True)
     combined_df[CHR_DSET] = combined_df[CHR_DSET].astype("str").str.replace(r"\..*$","",regex=True)
-    combined_df[BP_DSET] = combined_df[BP_DSET].astype("str").str.replace(r"\..*$","",regex=True)
+    combined_df[BP_DSET] = combined_df[BP_DSET].astype("string").str.replace(r"\..*$","",regex=True)
     
     # 1. Write variants missing CHR or BP to "unmapped"
     unmapped_df = combined_df[combined_df[CHR_DSET].isnull() | combined_df[BP_DSET].isnull()].copy()
