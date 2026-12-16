@@ -7,7 +7,7 @@ trap 'rm -rf -- "$tmp"' EXIT
 export tmp
 export SLURM_REST_URL=https://slurm.invalid SLURM_REST_USER=test SLURM_REST_TOKEN=test
 export CI_DEPLOY_USER=reader CI_DEPLOY_PASSWORD=test CI_REGISTRY_IMAGE=registry.invalid/group/project
-export CI_PROJECT_PATH=group/project CI_COMMIT_SHA=0123456789012345678901234567890123456789
+export CI_PROJECT_URL=https://gitlab.invalid/group/project CI_COMMIT_SHA=0123456789012345678901234567890123456789
 export SINGULARITY_CACHEDIR=/shared/dev/ DEPLOY_ENV=dev
 export HARMONISER_IMAGE_DIGEST=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 
@@ -35,6 +35,7 @@ check_deployment_job() {
     jq -e '.job |
         .name == "prepare-harmoniser-sif" and
         .dependency == "singleton" and
+        (.environment | index("WORKFLOW_REPO=https://gitlab.invalid/group/project.git") != null) and
         (.script | startswith("#!/bin/bash -l\n"))
     ' "$tmp/payload" >/dev/null
 }
@@ -62,4 +63,7 @@ jq -e '.job.environment | contains(["WORKFLOW_REF=refs/tags/v1.2.3",
 export STATUS='{"jobs":[{"job_id":43,"job_state":"COMPLETED"}]}'
 if run_submission; then exit 1; fi
 [[ $(cat "$tmp/cancel") == "$SLURM_REST_URL/slurm/v0.0.42/job/42" ]]
+export CI_PROJECT_URL=http://gitlab.invalid/group/project
+if run_submission; then exit 1; fi
+grep -q 'HTTPS CI_PROJECT_URL' "$tmp/log"
 echo 'Slurm submission tests passed'

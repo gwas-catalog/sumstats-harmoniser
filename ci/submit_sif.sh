@@ -4,13 +4,16 @@ set -euo pipefail
 : "${SLURM_REST_URL:?set SLURM_REST_URL}"
 : "${SLURM_REST_USER:?set SLURM_REST_USER}"
 : "${SLURM_REST_TOKEN:?set SLURM_REST_TOKEN}"
-: "${CI_DEPLOY_USER:?set a registry deploy token username}"
-: "${CI_DEPLOY_PASSWORD:?set a registry deploy token password}"
+: "${CI_DEPLOY_USER:?set a GitLab deploy token username}"
+: "${CI_DEPLOY_PASSWORD:?set a GitLab deploy token password}"
 : "${CI_REGISTRY_IMAGE:?enable the GitLab container registry}"
 : "${SINGULARITY_CACHEDIR:?set SINGULARITY_CACHEDIR for this environment}"
 : "${HARMONISER_IMAGE_DIGEST:?missing the build image digest}"
 : "${DEPLOY_ENV:?set DEPLOY_ENV to dev or prod}"
-: "${CI_PROJECT_PATH:?missing the GitLab project path}"
+[[ ${CI_PROJECT_URL:-} == https://* ]] || {
+    echo 'An HTTPS CI_PROJECT_URL is required' >&2
+    exit 1
+}
 : "${CI_COMMIT_SHA:?missing the workflow commit}"
 
 [[ $SINGULARITY_CACHEDIR == /* && $SINGULARITY_CACHEDIR != / ]] || {
@@ -52,7 +55,7 @@ payload=$(jq -n --rawfile script "$(dirname -- "${BASH_SOURCE[0]}")/prepare_sif.
     --arg uri "docker://$CI_REGISTRY_IMAGE@$HARMONISER_IMAGE_DIGEST" \
     --arg sif "$sif_path" --arg cwd "$sif_dir" --arg log "$log_path" \
     --arg module_init "${MODULE_INIT:-}" \
-    --arg workflow_repo "git@gitlab.ebi.ac.uk:$CI_PROJECT_PATH.git" \
+    --arg workflow_repo "${CI_PROJECT_URL%/}.git" \
     --arg workflow_ref "$workflow_ref" --arg workflow_revision "$CI_COMMIT_SHA" \
     '{
         job: {

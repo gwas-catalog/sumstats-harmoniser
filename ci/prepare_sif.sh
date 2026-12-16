@@ -19,7 +19,8 @@ umask 0027
 pull_dir=$(mktemp -d "${SIF_PATH%/*}/.pull.XXXXXX")
 trap 'rm -rf -- "$pull_dir"' EXIT
 singularity pull "$pull_dir/image.sif" "$IMAGE_URI"
-unset SINGULARITY_DOCKER_USERNAME SINGULARITY_DOCKER_PASSWORD
+# Keep the token out of the image checks and unrelated subprocesses.
+export -n SINGULARITY_DOCKER_USERNAME SINGULARITY_DOCKER_PASSWORD
 singularity exec --cleanenv "$pull_dir/image.sif" bash -ec '
     command -v tabix
     command -v bgzip
@@ -29,7 +30,7 @@ singularity exec --cleanenv "$pull_dir/image.sif" bash -ec '
 chmod 0640 "$pull_dir/image.sif"
 
 export GIT_TERMINAL_PROMPT=0
-export GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10}"
+[[ $WORKFLOW_REPO == https://* ]] || exit 1
 workflow_dir="${SIF_PATH%.sif}"
 checkout="$workflow_dir"
 previous_revision=
@@ -50,7 +51,20 @@ else
     git -C "$checkout" remote add origin "$WORKFLOW_REPO"
 fi
 
-git -C "$checkout" fetch --no-tags "$WORKFLOW_REPO" "$WORKFLOW_REF"
+# Supply credentials only for this fetch. Disable persistent credential helpers.
+# The helper shell expands the variables, keeping secrets out of Git arguments.
+# shellcheck disable=SC2016
+GIT_DEPLOY_USER="$SINGULARITY_DOCKER_USERNAME" GIT_DEPLOY_PASSWORD="$SINGULARITY_DOCKER_PASSWORD" \
+    git -C "$checkout" -c credential.helper= -c http.followRedirects=false \
+    -c credential.helper='!f() {
+        if [ "$1" = get ]; then
+            printf "username=%s\npassword=%s\n" "$GIT_DEPLOY_USER" "$GIT_DEPLOY_PASSWORD"
+        fi
+    }; f' fetch --no-tags "$WORKFLOW_REPO" "$WORKFLOW_REF"
+unset SINGULARITY_DOCKER_USERNAME SINGULARITY_DOCKER_PASSWORD
+if [[ $checkout == "$workflow_dir" ]]; then
+    git -C "$checkout" remote set-url origin "$WORKFLOW_REPO"
+fi
 git -C "$checkout" cat-file -e "$WORKFLOW_REVISION:main.nf"
 git -C "$checkout" checkout --detach "$WORKFLOW_REVISION"
 if [[ $checkout != "$workflow_dir" ]]; then
