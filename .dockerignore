@@ -1,1 +1,12 @@
-.git
+*
+!bin/
+!config/
+!environments/
+!modules/
+!subworkflows/
+!test_data/
+!workflows/
+!main.nf
+!nextflow.config
+**/__pycache__/
+**/*.pyc

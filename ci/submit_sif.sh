@@ -7,14 +7,14 @@ set -euo pipefail
 : "${CI_DEPLOY_USER:?set a registry deploy token username}"
 : "${CI_DEPLOY_PASSWORD:?set a registry deploy token password}"
 : "${CI_REGISTRY_IMAGE:?enable the GitLab container registry}"
-: "${HARMONISER_SIF_DIR:?set HARMONISER_SIF_DIR for this environment}"
+: "${SINGULARITY_CACHEDIR:?set SINGULARITY_CACHEDIR for this environment}"
 : "${HARMONISER_IMAGE_DIGEST:?missing the build image digest}"
 : "${DEPLOY_ENV:?set DEPLOY_ENV to dev or prod}"
 : "${CI_PROJECT_PATH:?missing the GitLab project path}"
 : "${CI_COMMIT_SHA:?missing the workflow commit}"
 
-[[ $HARMONISER_SIF_DIR == /* && $HARMONISER_SIF_DIR != / ]] || {
-    echo 'HARMONISER_SIF_DIR must be an absolute shared directory' >&2
+[[ $SINGULARITY_CACHEDIR == /* && $SINGULARITY_CACHEDIR != / ]] || {
+    echo 'SINGULARITY_CACHEDIR must be an absolute shared directory' >&2
     exit 1
 }
 [[ $HARMONISER_IMAGE_DIGEST =~ ^sha256:[a-f0-9]{64}$ ]] || {
@@ -37,8 +37,8 @@ if [[ $DEPLOY_ENV == prod ]]; then
 fi
 
 api_url=${SLURM_REST_URL%/}/slurm/v0.0.42
-sif_dir=${HARMONISER_SIF_DIR%/}
-sif_path="$sif_dir/sumstats-harmoniser-$DEPLOY_ENV.sif"
+sif_dir=${SINGULARITY_CACHEDIR%/}
+sif_path="$sif_dir/sumstats-harmoniser.sif"
 log_path="$sif_dir/prepare-harmoniser-sif-%j.log"
 
 request() {
@@ -58,10 +58,12 @@ payload=$(jq -n --rawfile script "$(dirname -- "${BASH_SOURCE[0]}")/prepare_sif.
         job: {
             script: $script,
             name: "prepare-harmoniser-sif",
+            dependency: "singleton",
             environment: [
                 "PATH=/usr/local/bin:/usr/bin:/bin:/ebi/slurm/codon/bin",
                 "MODULE_INIT=" + $module_init,
                 "IMAGE_URI=" + $uri,
+                "SINGULARITY_CACHEDIR=" + $cwd,
                 "SIF_PATH=" + $sif,
                 "WORKFLOW_REPO=" + $workflow_repo,
                 "WORKFLOW_REF=" + $workflow_ref,
@@ -73,23 +75,33 @@ payload=$(jq -n --rawfile script "$(dirname -- "${BASH_SOURCE[0]}")/prepare_sif.
             standard_output: $log,
             standard_error: $log,
             tasks: 1,
-            memory_per_cpu: 2048,
+            memory_per_cpu: 4096,
             time_limit: 25
         }
     }')
 response=$(request --request POST --data-binary @- "$api_url/job/submit" <<<"$payload")
-job_id=$(jq -er 'select((.errors // []) | length == 0) | .job_id | select(type == "number" and . > 0)' <<<"$response") || {
+job_id=$(jq -er '.job_id | numbers | select(. > 0 and . == floor)' <<<"$response") || {
     echo 'Slurm did not accept the SIF job' >&2
     exit 1
 }
 printf 'Submitted Slurm job %s. Log: %s\n' "$job_id" "${log_path//%j/$job_id}"
 
+# shellcheck disable=SC2317
+cancel_job() {
+    echo "Requesting cancellation of Slurm job $job_id" >&2
+    request --request DELETE "$api_url/job/$job_id" | jq -e '(.errors // []) == []' >/dev/null ||
+        echo "Could not confirm cancellation of Slurm job $job_id" >&2
+}
+trap cancel_job EXIT
+trap 'exit 1' HUP INT TERM
+jq -e '(.errors // []) == []' <<<"$response" >/dev/null
+
 deadline=$((SECONDS + 1800))
 while ((SECONDS < deadline)); do
     response=$(request "$api_url/job/$job_id")
-    state=$(jq -er '
+    state=$(jq -er --argjson id "$job_id" '
         select((.errors // []) | length == 0)
-        | .jobs[0].job_state
+        | [.jobs[] | select(.job_id == $id)] | select(length == 1) | .[0].job_state
         | if type == "array" then .[0] else . end
         | strings
     ' <<<"$response") || {
@@ -99,6 +111,7 @@ while ((SECONDS < deadline)); do
 
     case $state in
         COMPLETED)
+            trap - EXIT
             printf 'Published SIF: %s\n' "$sif_path"
             printf 'Workflow %s: %s/main.nf\n' "$CI_COMMIT_SHA" "${sif_path%.sif}"
             exit 0
@@ -106,8 +119,13 @@ while ((SECONDS < deadline)); do
         PENDING | RUNNING | CONFIGURING | COMPLETING | SUSPENDED | RESIZING | SIGNALING | STAGE_OUT)
             sleep 5
             ;;
-        *)
+        CANCELLED|FAILED|TIMEOUT|NODE_FAIL|OUT_OF_MEMORY|BOOT_FAIL|DEADLINE|REVOKED)
+            trap - EXIT
             echo "Slurm job $job_id ended in state $state" >&2
+            exit 1
+            ;;
+        *)
+            echo "Unexpected state for Slurm job $job_id: $state" >&2
             exit 1
             ;;
     esac

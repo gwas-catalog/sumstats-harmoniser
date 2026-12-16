@@ -15,16 +15,21 @@ if ! module load singularityce/3.10.3; then
 fi
 singularity --version
 
+umask 0027
 pull_dir=$(mktemp -d "${SIF_PATH%/*}/.pull.XXXXXX")
 trap 'rm -rf -- "$pull_dir"' EXIT
 singularity pull "$pull_dir/image.sif" "$IMAGE_URI"
 unset SINGULARITY_DOCKER_USERNAME SINGULARITY_DOCKER_PASSWORD
-singularity inspect "$pull_dir/image.sif" >/dev/null
+singularity exec --cleanenv "$pull_dir/image.sif" bash -ec '
+    command -v tabix
+    command -v bgzip
+    python /app/bin/map_to_build_nf.py --help >/dev/null
+    python /app/bin/main_pysam.py --help >/dev/null
+'
 chmod 0640 "$pull_dir/image.sif"
 
 export GIT_TERMINAL_PROMPT=0
 export GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10}"
-umask 0027
 workflow_dir="${SIF_PATH%.sif}"
 checkout="$workflow_dir"
 previous_revision=
