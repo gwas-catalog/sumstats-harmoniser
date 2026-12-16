@@ -9,46 +9,12 @@ See the [pipeline documentation](https://gwas-catalog.github.io/sumstats-harmoni
 
 ## Requirements
 
-For a local Conda run, install Nextflow 26.04.2 and Conda. On Codon, follow the [cluster instructions](#running-on-codon) below. Follow the [Nextflow installation guide](https://www.nextflow.io/docs/latest/getstarted.html#installation) for its Java requirements. The Conda environment provides Python 3.13, tabix and the Python packages used by the pipeline. Nextflow 26.04.2 is the tested version. Strict syntax is enabled by default in Nextflow 26.04 and later; do not disable it for this pipeline.
+Install Nextflow 26.04.2 and Conda. Follow the [Nextflow installation guide](https://www.nextflow.io/docs/latest/getstarted.html#installation) for its Java requirements. The Conda environment provides Python 3.13, tabix and the Python packages used by the pipeline. Nextflow 26.04.2 is the tested version. Strict syntax is enabled by default in Nextflow 26.04 and later; do not disable it for this pipeline.
 
 The variant mapping step requests 28 GB of memory. Reducing this to about 20 GB may work, but lower limits can cause failures. For a small local trial, use the test dataset or process chromosome 22 only.
 
 > [!NOTE]
 > We no longer publish images on Docker Hub. If a container is required, build an image using the repository's [Dockerfile](Dockerfile). See the [build guidance](https://github.com/gwas-catalog/sumstats-harmoniser/discussions/150#discussioncomment-19257731).
-
-## Publishing container images on EMBL-EBI GitLab
-
-Pushes to `dev` publish `dev-<commit SHA>`. Protected tags of the form `vX.Y.Z` publish the corresponding production tag. Use a runner that supports Docker-in-Docker and the GitLab Dependency Proxy. Protect the release tags and the `dev` branch and restrict deployment credentials to trusted pipelines.
-
-GitLab pushes the Docker image to the project’s Container Registry and passes its digest to `prepare_sif`. This job submits a Codon Slurm job via REST and waits up to 30 minutes. On Codon, SingularityCE 3.10.3 pulls the image by digest, builds the SIF locally and checks tabix, bgzip and two Python commands. CI requests cancellation if it times out or loses track of the job.
-
-GitLab queues development and production deployments in one resource group. Both submit a Slurm job named `prepare-harmoniser-sif` with the `singleton` dependency. Use the same Slurm user for both environments so Slurm also serialises the jobs if a pipeline is interrupted.
-
-The `dev` and `prod` GitLab environments each inherit `SINGULARITY_CACHEDIR`. These must point to separate shared directories because both environments use the same filenames. Use a shared group for the Slurm and workflow accounts and set the directory’s setgid bit so the SIF inherits that group.
-
-The deployment job also needs the following GitLab variables.
-
-- `SLURM_REST_URL`, `SLURM_REST_USER` and `SLURM_REST_TOKEN` configure Slurm REST submission.
-- `CI_DEPLOY_USER` and `CI_DEPLOY_PASSWORD` identify a GitLab deploy token with `read_registry` access.
-
-The Slurm job publishes `$SINGULARITY_CACHEDIR/sumstats-harmoniser.sif` and checks out the matching GitLab commit in `$SINGULARITY_CACHEDIR/sumstats-harmoniser/`. The Codon deployment account needs non-interactive SSH read access to this GitLab project and the GitLab host key in its known hosts. The job creates the checkout on the first deployment and updates it in place.
-
-### Running on Codon
-
-Run Nextflow on a host that can submit and monitor Slurm jobs. This can be a batch job if the cluster permits submission from compute nodes. The host needs Java, Nextflow and the Slurm client. Load SingularityCE so that the submitted jobs can run `singularity exec`. Nextflow calls `sbatch` on the host, so the task image needs no Slurm bindings, Java or Nextflow.
-
-Run from a writable shared launch directory. Set `SINGULARITY_CACHEDIR` in the scheduler environment to the same directory used for deployment. For example, with `ref` and `file` set to absolute paths on shared storage, run
-
-```bash
-module load singularityce/3.10.3
-workflow="$SINGULARITY_CACHEDIR/sumstats-harmoniser"
-NXF_VER=26.04.2 nextflow run "$workflow/main.nf" -profile codon \
-    --harm --ref "$ref" --file "$file" -resume
-```
-
-The `codon` profile selects Slurm and the adjacent `$workflow.sif`. For scheduled runs, keep your workflow arguments and any site settings from `nextflow -c "$nf_conf" run ...`. Remove any container overrides from that file. The `ftp_copy` step still runs directly on the datamover node.
-
-All nodes must see the checkout, SIF, work directory and data at the same paths. Nextflow mounts task inputs automatically. If the site does not already mount the reference directory inside Singularity, add a bind for that path to `singularity.runOptions` in the site configuration. Schedule deployments between runs because both the checkout and SIF are updated in place.
 
 ## Run a small test
 
