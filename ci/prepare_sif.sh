@@ -17,7 +17,14 @@ singularity --version
 
 umask 0027
 pull_dir=$(mktemp -d "${SIF_PATH%/*}/.pull.XXXXXX")
-trap 'rm -rf -- "$pull_dir"' EXIT
+workflow_stage=
+cleanup() {
+    rm -rf -- "$pull_dir"
+    if [[ -n $workflow_stage ]]; then
+        rm -rf -- "$workflow_stage"
+    fi
+}
+trap cleanup EXIT
 singularity pull "$pull_dir/image.sif" "$IMAGE_URI"
 # Keep the token out of the image checks and unrelated subprocesses.
 export -n SINGULARITY_DOCKER_USERNAME SINGULARITY_DOCKER_PASSWORD
@@ -31,7 +38,7 @@ chmod 0640 "$pull_dir/image.sif"
 
 export GIT_TERMINAL_PROMPT=0
 [[ $WORKFLOW_REPO == https://* ]] || exit 1
-workflow_dir="${SIF_PATH%.sif}"
+workflow_dir="${HARMONISER_WORKFLOW_DIR:?missing workflow checkout path}"
 checkout="$workflow_dir"
 previous_revision=
 if [[ -e $workflow_dir || -L $workflow_dir ]]; then
@@ -46,7 +53,9 @@ if [[ -e $workflow_dir || -L $workflow_dir ]]; then
     fi
     previous_revision=$(git -C "$checkout" rev-parse --verify HEAD)
 else
-    checkout="$pull_dir/workflow"
+    # Stage on the checkout filesystem so publication and rollback use renames.
+    workflow_stage=$(mktemp -d "${workflow_dir%/*}/.workflow.XXXXXX")
+    checkout="$workflow_stage/workflow"
     git init --quiet "$checkout"
     git -C "$checkout" remote add origin "$WORKFLOW_REPO"
 fi

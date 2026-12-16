@@ -8,6 +8,7 @@ export tmp
 export SLURM_REST_URL=https://slurm.invalid SLURM_REST_USER=test SLURM_REST_TOKEN=test
 export CI_DEPLOY_USER=reader CI_DEPLOY_PASSWORD=test CI_REGISTRY_IMAGE=registry.invalid/group/project
 export CI_PROJECT_URL=https://gitlab.invalid/group/project CI_COMMIT_SHA=0123456789012345678901234567890123456789
+export HARMONISER_WORKFLOW_DIR=/workflows/dev/harmoniser/
 export SINGULARITY_CACHEDIR=/shared/dev/ DEPLOY_ENV=dev
 export HARMONISER_IMAGE_DIGEST=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 
@@ -35,6 +36,10 @@ check_deployment_job() {
     jq -e '.job |
         .name == "prepare-harmoniser-sif" and
         .dependency == "singleton" and
+        .open_mode == ["TRUNCATE"] and
+        .standard_output == ("/shared/" + env.DEPLOY_ENV + "/prepare-harmoniser-sif.log") and
+        .standard_error == .standard_output and
+        (.environment | index("HARMONISER_WORKFLOW_DIR=/workflows/" + env.DEPLOY_ENV + "/harmoniser") != null) and
         (.environment | index("WORKFLOW_REPO=https://gitlab.invalid/group/project.git") != null) and
         (.script | startswith("#!/bin/bash -l\n"))
     ' "$tmp/payload" >/dev/null
@@ -50,6 +55,7 @@ jq -e '.job.environment | contains([
     ])' "$tmp/payload" >/dev/null
 [[ ! -e $tmp/cancel ]]
 
+export HARMONISER_WORKFLOW_DIR=/workflows/prod/harmoniser
 export DEPLOY_ENV=prod CI_COMMIT_TAG=v1.2.3 SINGULARITY_CACHEDIR=/shared/prod
 export STATUS='{"jobs":[{"job_id":42,"job_state":"FAILED"}]}'
 if run_submission; then exit 1; fi
@@ -63,6 +69,9 @@ jq -e '.job.environment | contains(["WORKFLOW_REF=refs/tags/v1.2.3",
 export STATUS='{"jobs":[{"job_id":43,"job_state":"COMPLETED"}]}'
 if run_submission; then exit 1; fi
 [[ $(cat "$tmp/cancel") == "$SLURM_REST_URL/slurm/v0.0.42/job/42" ]]
+if HARMONISER_WORKFLOW_DIR="$SINGULARITY_CACHEDIR/workflow" run_submission; then exit 1; fi
+grep -q 'separate from SINGULARITY_CACHEDIR' "$tmp/log"
+
 export CI_PROJECT_URL=http://gitlab.invalid/group/project
 if run_submission; then exit 1; fi
 grep -q 'HTTPS CI_PROJECT_URL' "$tmp/log"

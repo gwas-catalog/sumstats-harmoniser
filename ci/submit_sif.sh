@@ -8,6 +8,7 @@ set -euo pipefail
 : "${CI_DEPLOY_PASSWORD:?set a GitLab deploy token password}"
 : "${CI_REGISTRY_IMAGE:?enable the GitLab container registry}"
 : "${SINGULARITY_CACHEDIR:?set SINGULARITY_CACHEDIR for this environment}"
+: "${HARMONISER_WORKFLOW_DIR:?set the dedicated workflow checkout path for this environment}"
 : "${HARMONISER_IMAGE_DIGEST:?missing the build image digest}"
 : "${DEPLOY_ENV:?set DEPLOY_ENV to dev or prod}"
 [[ ${CI_PROJECT_URL:-} == https://* ]] || {
@@ -41,8 +42,13 @@ fi
 
 api_url=${SLURM_REST_URL%/}/slurm/v0.0.42
 sif_dir=${SINGULARITY_CACHEDIR%/}
+workflow_dir=${HARMONISER_WORKFLOW_DIR%/}
+if [[ $workflow_dir != /* || $workflow_dir == / || $workflow_dir/ == "$sif_dir/"* || $sif_dir/ == "$workflow_dir/"* ]]; then
+    echo 'HARMONISER_WORKFLOW_DIR must be an absolute checkout path separate from SINGULARITY_CACHEDIR' >&2
+    exit 1
+fi
 sif_path="$sif_dir/sumstats-harmoniser.sif"
-log_path="$sif_dir/prepare-harmoniser-sif-%j.log"
+log_path="$sif_dir/prepare-harmoniser-sif.log"
 
 request() {
     curl --fail --silent --show-error --connect-timeout 10 --max-time 30 \
@@ -55,6 +61,7 @@ payload=$(jq -n --rawfile script "$(dirname -- "${BASH_SOURCE[0]}")/prepare_sif.
     --arg uri "docker://$CI_REGISTRY_IMAGE@$HARMONISER_IMAGE_DIGEST" \
     --arg sif "$sif_path" --arg cwd "$sif_dir" --arg log "$log_path" \
     --arg module_init "${MODULE_INIT:-}" \
+    --arg workflow_dir "$workflow_dir" \
     --arg workflow_repo "${CI_PROJECT_URL%/}.git" \
     --arg workflow_ref "$workflow_ref" --arg workflow_revision "$CI_COMMIT_SHA" \
     '{
@@ -68,6 +75,7 @@ payload=$(jq -n --rawfile script "$(dirname -- "${BASH_SOURCE[0]}")/prepare_sif.
                 "IMAGE_URI=" + $uri,
                 "SINGULARITY_CACHEDIR=" + $cwd,
                 "SIF_PATH=" + $sif,
+                "HARMONISER_WORKFLOW_DIR=" + $workflow_dir,
                 "WORKFLOW_REPO=" + $workflow_repo,
                 "WORKFLOW_REF=" + $workflow_ref,
                 "WORKFLOW_REVISION=" + $workflow_revision,
@@ -75,6 +83,7 @@ payload=$(jq -n --rawfile script "$(dirname -- "${BASH_SOURCE[0]}")/prepare_sif.
                 "SINGULARITY_DOCKER_PASSWORD=" + env.CI_DEPLOY_PASSWORD
             ],
             current_working_directory: $cwd,
+            open_mode: ["TRUNCATE"],
             standard_output: $log,
             standard_error: $log,
             tasks: 1,
@@ -87,7 +96,7 @@ job_id=$(jq -er '.job_id | numbers | select(. > 0 and . == floor)' <<<"$response
     echo 'Slurm did not accept the SIF job' >&2
     exit 1
 }
-printf 'Submitted Slurm job %s. Log: %s\n' "$job_id" "${log_path//%j/$job_id}"
+printf 'Submitted Slurm job %s. Log: %s\n' "$job_id" "$log_path"
 
 # shellcheck disable=SC2317
 cancel_job() {
@@ -116,7 +125,7 @@ while ((SECONDS < deadline)); do
         COMPLETED)
             trap - EXIT
             printf 'Published SIF: %s\n' "$sif_path"
-            printf 'Workflow %s: %s/main.nf\n' "$CI_COMMIT_SHA" "${sif_path%.sif}"
+            printf 'Workflow %s: %s/main.nf\n' "$CI_COMMIT_SHA" "$workflow_dir"
             exit 0
             ;;
         PENDING | RUNNING | CONFIGURING | COMPLETING | SUSPENDED | RESIZING | SIGNALING | STAGE_OUT)

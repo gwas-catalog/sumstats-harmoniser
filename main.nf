@@ -110,6 +110,9 @@ workflow NFCORE_GWASCATALOGHARM {
 // See: https://github.com/nf-core/rnaseq/issues/619
 
 workflow {
+    if (workflow.profile.tokenize(',').contains('codon') && !env('SINGULARITY_CACHEDIR')?.startsWith('/')) {
+        error 'Set SINGULARITY_CACHEDIR to an absolute path for the codon profile.'
+    }
     NFCORE_GWASCATALOGHARM ()
 }
 
