@@ -16,7 +16,7 @@ process qc {
     //path 'harmonised.qc.tsv.gz', emit: qc_result
     //path 'report.txt', emit:delete_sites
 
-    shell:
+    script:
     """
     basic_qc_nf.py \
     -f $all_hm \

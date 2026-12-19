@@ -10,12 +10,12 @@ process failed_copy {
     tuple val(GCST), path(raw_yaml), path(tsv), path(htsv), path(tbi), path(running_log), path(yaml), val(status)
     
     output:
-    tuple val(GCST),val(status), env(copy), emit: done
+    tuple val(GCST),val(status), env('copy'), emit: done
 
     when:
     status=="FAILED_HARMONIZATION"
 
-    shell:
+    script:
     """
     if [[ $GCST =~ ^GCST[0-9]+ ]]; then
          folder=\$(accession_id.sh -n $GCST)

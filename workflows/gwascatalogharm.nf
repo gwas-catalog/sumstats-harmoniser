@@ -45,8 +45,6 @@ include {quality_control} from '../subworkflows/local/quality_control'
 workflow GWASCATALOGHARM {
     
     main:
-    params.file=null
-    params.list=null
     if (params.file){
         println ("Harmonizing the file ${params.file}")
         files = Channel.fromPath(params.file).map{input_files(it)}
@@ -56,7 +54,7 @@ workflow GWASCATALOGHARM {
         println ("Harmonizing files in the file ${params.list}")
         files = Channel
             .fromPath(params.list)
-            .splitText()map{it -> it.trim()}
+            .splitText().map{it -> it.trim()}
             .map{row->file(row)}
             .map{input_files(it)}
     }

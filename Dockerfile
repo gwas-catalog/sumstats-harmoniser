@@ -1,6 +1,6 @@
-FROM python:3.9-slim-bookworm
+ARG PYTHON_IMAGE=python:3.13-slim-bookworm
+FROM ${PYTHON_IMAGE}
 
-# System deps you mentioned earlier (procps, gcc, libmagic-dev, tabix, etc.)
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         build-essential \
@@ -13,16 +13,10 @@ RUN apt-get update \
         liblzma-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# Workdir first
 WORKDIR /app
 
-# Copy requirements first to leverage Docker layer caching
-COPY environments/requirements.txt /app/requirements.txt
+COPY environments/requirements.txt /app/environments/requirements.txt
+RUN pip install --no-cache-dir -r /app/environments/requirements.txt
 
-RUN pip install --upgrade pip \
-    && pip install --no-cache-dir -r /app/requirements.txt
-    # (optional) && pip check
-
-# then copy code
 COPY . /app
 ENV PATH="/app:${PATH}"

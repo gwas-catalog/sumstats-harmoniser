@@ -29,11 +29,13 @@ include { GWASCATALOGHARM } from './workflows/gwascatalogharm'
 //
 workflow NFCORE_GWASCATALOGHARM {
 
+    if ((params.harm && params.gwascatalog) ||
+        (params.harm && params.reference) ||
+        (params.gwascatalog && params.reference)) {
+        error 'Choose only one mode: --harm, --gwascatalog, or --reference.'
+    }
+
     // Check mandatory parameters
-    
-    params.reference = null
-    params.gwascatalog = null
-    params.harm = null
 
     if (!params.chrom) {
     println "ERROR: You didn't set chromsomes to be harmnnised"
@@ -53,12 +55,6 @@ workflow NFCORE_GWASCATALOGHARM {
             println "Please set --threshold 0.99 or set threshold in ./config/default_params.config "
             System.exit(1)
             }
-        
-        if (!params.version) {
-            println " ERROR: Please specific the pipeline version you are running (e.g. v1.1.9) \
-            Please set --version and try again (: "
-            System.exit(1)
-            }   
     }
 
     // check conditinal input parameters
@@ -114,6 +110,9 @@ workflow NFCORE_GWASCATALOGHARM {
 // See: https://github.com/nf-core/rnaseq/issues/619
 
 workflow {
+    if (workflow.profile.tokenize(',').contains('codon') && !env('SINGULARITY_CACHEDIR')?.startsWith('/')) {
+        error 'Set SINGULARITY_CACHEDIR to an absolute path for the codon profile.'
+    }
     NFCORE_GWASCATALOGHARM ()
 }
 

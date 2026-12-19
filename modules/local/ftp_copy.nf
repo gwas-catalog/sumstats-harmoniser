@@ -9,12 +9,12 @@ process ftp_copy{
     tuple val(GCST), path(raw_yaml), path(tsv), path(htsv), path(tbi), path(running_log), path(yaml), val(status)
     //[GCST1, yaml,tsv,h.tsv.gz,h.tsv.gz.tbi, running.log,h.tsv.gz-meta.yaml, SUCCESS_HARMONIZATION]
     output:
-    tuple val(GCST), val(status), env(copy), emit: done
+    tuple val(GCST), val(status), env('copy'), emit: done
 
     when:
     status=="SUCCESS_HARMONIZATION"
 
-    shell:
+    script:
     """
     if [[ $GCST =~ ^GCST[0-9]+ ]]; then
          folder=\$(accession_id.sh -n $GCST)
@@ -41,8 +41,6 @@ process ftp_copy{
     if [ \$md5_h_tsv==\$md5_h_tsv_copied ]
     then 
          copy="copied"
-         echo "\$md5_h_tsv  ${GCST}.h.tsv.gz" > \$path/md5sum.txt
-         echo "\$md5_h_tbi  ${GCST}.h.tsv.gz.tbi" >> \$path/md5sum.txt
          rm -v ${params.all_harm_folder}/$tsv
          rm -v ${params.all_harm_folder}/$raw_yaml
          rm -vr ${launchDir}/$GCST

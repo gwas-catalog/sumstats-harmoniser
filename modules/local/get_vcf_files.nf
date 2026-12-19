@@ -17,7 +17,7 @@ process get_vcf_files {
 
   // Path of output should be the storeDir path
   
-  shell:
+  script:
   """
   # Check if the directory exists; if not, create it
   [[ -d $params.ref ]] || mkdir -p $params.ref
